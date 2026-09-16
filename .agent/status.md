@@ -1,8 +1,8 @@
 # Status — kurrier (fork local)
 
-> MàJ : 2026-09-04
+> MàJ : 2026-09-16
 
-**État :** **`v4.0.0-antor.2` EN PROD** (tantive/tools, déployée le 04/09). Fork remis à
+**État :** **`v4.0.0-antor.3` EN PROD** (tantive/tools, déployée le 16/09 ; antor.2 depuis le 04/09). Fork remis à
 niveau sur upstream v4 (113 commits absorbés), migrations 001→009 appliquées, webmail OK
 (`/` → 302 vers `/en/auth/login`, login 200), les 4 boucles IMAP temps réel tournent.
 
@@ -42,13 +42,34 @@ le même défaut.** Contrôle utile sur une image : comparer le `main` de chaque
 tronqué pareil mais **inerte** (il l'était déjà en v3.2.1, qui a tourné des semaines) ;
 `entities` est tronqué sans copie de secours — à surveiller.
 
+**☠️ Piège v4 — le retour du login SSO figé à la construction de l'image (antor.3, 16/09) :**
+tout login SSO repartait vers `http://localhost:3000/auth/login`. La route
+`/api/auth/oidc/generic/callback` n'était **pas exécutée** : upstream a activé
+`cacheComponents` (#599), et Next prérend une route GET qui répond **avant** de toucher à une
+donnée de requête. À la construction il n'y a pas de config OIDC, donc notre sortie « pas
+configuré » gagnait — et `request.url` n'était pas lu non plus, `WEB_URL` étant défini
+(`process.env.WEB_URL || request.url` court-circuite). Next a gravé la redirection vers le
+`WEB_URL` par défaut du Dockerfile. La route Google y échappe : elle lit les cookies dès sa
+première ligne. Correctif : `await connection()` en tête (préféré au simple réordonnancement,
+qui laisse le comportement dépendre de l'ordre des lignes). Upstream : issue #652, PR #653
+(branche `fix/oidc-callback-prerender`, rebasée sur `main`).
+
+Contrôle sur une image : `Object.keys(prerender-manifest.json.routes)` ne doit contenir
+**aucune** route `/api`, et `.next/server/app/api/auth/oidc/generic/callback.meta` ne doit pas
+exister. En prod, la bonne réponse est un 307 vers `$WEB_URL/auth/login` **sans**
+`x-nextjs-cache: HIT`. ⚠️ **Invisible en `pnpm run dev`** (le serveur de dev ne prérend pas) :
+la suite e2e passe des deux côtés, elle ne peut pas attraper cette classe de bug — il faudrait
+la faire tourner contre une build de production.
+
 **Prochaines étapes :**
 - [ ] PR upstream : rattrapage IMAP au démarrage du temps réel (le bug est intact dans `main`)
 - [ ] PR upstream : `Dockerfile` worker / nodemailer 9 — leur image v4 ne démarre pas non plus
 - [ ] PR upstream : liste masquée par `useParams` dans `webmail-list.tsx` (slot parallèle retenu)
 - [ ] Suite e2e **non rejouée** sur cette v4 (le gate CI typecheck, lui, est vert) — à monter
-      avant le prochain saut de version
-- [ ] L'utilisateur re-teste : login SSO, bouton Archiver, arrivée d'un nouveau mail
+      avant le prochain saut de version, **et à faire tourner contre une build de prod**
+      (le bug SSO d'antor.3 était invisible en dev)
+- [x] Login SSO re-testé par l'utilisateur le 16/09 (après antor.3) — OK
+- [ ] L'utilisateur re-teste : bouton Archiver, arrivée d'un nouveau mail
 - [ ] La landing page racine d'upstream rend la règle Traefik `kurrier-root-to-login`
       optionnelle — à retirer si on préfère la landing
 - [ ] PR upstream restante du backlog : fixes création de dossier (branche `feat/archive-button`)
