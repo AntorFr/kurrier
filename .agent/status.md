@@ -1,6 +1,6 @@
 # Status — kurrier (fork local)
 
-> MàJ : 2026-09-16
+> MàJ : 2026-12-29
 
 **État :** **`v4.0.0-antor.3` EN PROD** (tantive/tools, déployée le 16/09 ; antor.2 depuis le 04/09). Fork remis à
 niveau sur upstream v4 (113 commits absorbés), migrations 001→009 appliquées, webmail OK
@@ -61,7 +61,17 @@ exister. En prod, la bonne réponse est un 307 vers `$WEB_URL/auth/login` **sans
 la suite e2e passe des deux côtés, elle ne peut pas attraper cette classe de bug — il faudrait
 la faire tourner contre une build de production.
 
+**`v4.0.0-antor.4` (29/12) — deux correctifs :**
+- **« No workspace selected » sur toutes les pages** : le cookie `session` vivait 30 jours, les
+  cookies `workspace*` n'avaient pas d'expiration et disparaissaient à la fermeture du navigateur ;
+  la page de login renvoyait alors vers la page en erreur. Même durée désormais, et `proxy.ts`
+  passe par `/api/workspace/restore` s'ils manquent. Upstream : issue #549, toujours ouverte.
+- **Worker muet, un cœur à 100 %** : `client.idle()` rend la main aussitôt si imapflow est déjà en
+  IDLE (auto-idle à 15 s pendant un rattrapage lent) ; la boucle affamait Node et figeait les
+  4 boîtes. Pause de 1 s, reprise d'upstream (0066f13) : à abandonner au prochain rebase.
+
 **Prochaines étapes :**
+- [ ] PR upstream : cookies d'espace de travail (issue #549)
 - [ ] PR upstream : rattrapage IMAP au démarrage du temps réel (le bug est intact dans `main`)
 - [ ] PR upstream : `Dockerfile` worker / nodemailer 9 — leur image v4 ne démarre pas non plus
 - [ ] PR upstream : liste masquée par `useParams` dans `webmail-list.tsx` (slot parallèle retenu)
