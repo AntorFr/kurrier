@@ -404,6 +404,13 @@ async function idleForever(
 		) {
 		try {
 			await client.idle();
+
+			// ImapFlow resolves immediately when the connection is already
+			// idling (it auto-idles after 15s). Without a pause this loop would
+			// starve the event loop and freeze realtime for every identity.
+			await new Promise<void>((resolve) => {
+				setTimeout(resolve, 1_000);
+			});
 		} catch (err) {
 			if (
 				!realtimeShuttingDown &&
