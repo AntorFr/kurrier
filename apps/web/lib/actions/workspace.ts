@@ -17,6 +17,7 @@ import { createHash } from "node:crypto";
 import {isSignedIn} from "@/lib/actions/auth";
 import {cookies} from "next/headers";
 import {redirect} from "next/navigation";
+import {sessionCookieOptions} from "@/lib/session-cookie";
 
 export const fetchWorkspace = cache(async () => {
     const rls = await rlsClient();
@@ -172,7 +173,7 @@ export const switchWorkSpace = async (workspacePublicId: string, id: string) => 
 };
 
 
-export const updateWorkSpaceContext = async (workspacePublicId: string, id: string, user?: UserEntity) => {
+export const updateWorkSpaceContext = async (workspacePublicId: string, id: string, user?: { id: string }) => {
     const cookieStore = await cookies()
     if (!user) {
         user = await isSignedIn() as UserEntity;
@@ -185,24 +186,9 @@ export const updateWorkSpaceContext = async (workspacePublicId: string, id: stri
     if (member){
         role = member.role as WorkspaceRolesListType
     }
-    cookieStore.set({
-        name: 'workspaceId',
-        value: id,
-        httpOnly: true,
-        path: '/',
-    })
-    cookieStore.set({
-        name: 'workspacePublicId',
-        value: workspacePublicId,
-        httpOnly: true,
-        path: '/',
-    })
+    cookieStore.set('workspaceId', id, sessionCookieOptions)
+    cookieStore.set('workspacePublicId', workspacePublicId, sessionCookieOptions)
     if (role){
-        cookieStore.set({
-            name: 'workspaceRole',
-            value: String(role),
-            httpOnly: true,
-            path: '/',
-        })
+        cookieStore.set('workspaceRole', String(role), sessionCookieOptions)
     }
 };

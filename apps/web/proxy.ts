@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { LOCALES } from "@/lib/locale";
 import { updateSession } from "@/lib/supabase/middleware";
+import { workspacePublicIdFromPath } from "@/lib/workspace-path";
 import { DISTRIBUTION_CONFIG } from "@distribution/config";
 
 const locales = LOCALES;
@@ -32,6 +33,22 @@ function getRedirectLocale(request: NextRequest) {
 	);
 }
 
+/**
+ * Signed in, but the workspace cookies are gone: every dashboard page would
+ * throw. Server actions (POST) are left alone, a redirect would drop them.
+ */
+function needsWorkspaceRestore(request: NextRequest) {
+	return (
+		request.method === "GET" &&
+		workspacePublicIdFromPath(request.nextUrl.pathname) !== null &&
+		request.cookies.has("session") &&
+		!(
+			request.cookies.has("workspaceId") &&
+			request.cookies.has("workspacePublicId")
+		)
+	);
+}
+
 export async function proxy(request: NextRequest) {
 	if (request.nextUrl.pathname.startsWith("/api")) {
 		return await updateSession(request);
@@ -42,6 +59,15 @@ export async function proxy(request: NextRequest) {
 	if (redirectLocale) {
 		const url = request.nextUrl.clone();
 		url.pathname = `/${redirectLocale}${url.pathname}`;
+		return NextResponse.redirect(url);
+	}
+
+	if (needsWorkspaceRestore(request)) {
+		const url = request.nextUrl.clone();
+		const next = `${url.pathname}${url.search}`;
+		url.pathname = "/api/workspace/restore";
+		url.search = "";
+		url.searchParams.set("next", next);
 		return NextResponse.redirect(url);
 	}
 

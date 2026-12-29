@@ -14,6 +14,7 @@ import { redirect } from "next/navigation";
 import { getRedis } from "@/lib/actions/get-redis";
 import { updateWorkSpaceContext } from "@/lib/actions/workspace";
 import { DISTRIBUTION_CONFIG } from "@distribution/config";
+import { sessionCookieOptions } from "@/lib/session-cookie";
 import { withLocale } from "@/lib/utils";
 import { runHook } from "@/lib/extensions/hooks";
 
@@ -88,13 +89,7 @@ async function signToken(userId: string) {
 async function setAuthToken(token: string) {
 	const cookieStore = await cookies();
 
-	cookieStore.set("session", token, {
-		httpOnly: true,
-		secure: process.env.NODE_ENV === "production",
-		sameSite: "lax",
-		path: "/",
-		maxAge: 60 * 60 * 24 * 30,
-	});
+	cookieStore.set("session", token, sessionCookieOptions);
 }
 
 export async function createUserWithWorkspace(opts: {
@@ -291,6 +286,9 @@ export const currentSession = async () => {
 export const signOut = async (redirectUrl?: string) => {
 	const cookieStore = await cookies();
 	cookieStore.delete("session");
+	cookieStore.delete("workspaceId");
+	cookieStore.delete("workspacePublicId");
+	cookieStore.delete("workspaceRole");
 	redirect(redirectUrl ? redirectUrl : "/auth/login");
 };
 
@@ -305,7 +303,7 @@ export async function createSessionForUser(userId: string) {
 	await setAuthToken(token);
 }
 
-export async function getWorkspaceRedirectUrl(user: typeof users.$inferSelect) {
+export async function getWorkspaceRedirectUrl(user: { id: string }) {
 	const [workspace] = await db
 		.select()
 		.from(workspaces)
